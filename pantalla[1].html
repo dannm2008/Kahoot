@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Ranking en vivo - Kahoot Navideño Ren</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:"Trebuchet MS",system-ui,sans-serif;color:#fff;background:linear-gradient(160deg,#1b1038,#3b0f2e 50%,#0e3b2e) fixed;padding:20px}
+h1{text-align:center;font-size:clamp(1.8rem,5vw,3.4rem);margin:0 0 6px;text-shadow:0 4px 0 #0007}.sub{text-align:center;font-size:clamp(1.1rem,3vw,1.8rem);opacity:.9;margin-bottom:18px}
+#l{max-width:900px;margin:0 auto}.r{display:flex;align-items:center;gap:16px;background:#ffffff1f;border:1.5px solid #fff4;border-radius:18px;padding:12px 18px;margin:10px 0;font-weight:800;font-size:clamp(1.2rem,3.4vw,2.2rem)}
+.k{width:2.2em;text-align:center;color:#ffd60a}.r:nth-child(1) .k{font-size:1.3em}.n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.a{font-size:.6em;opacity:.8;font-weight:600}.s{color:#ffd60a}
+</style></head><body>
+<h1>Ranking en vivo</h1><div class="sub" id="t">Cargando...</div><div id="l"></div>
+<script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function f(){try{const b=await (await fetch('/api/board')).json();
+document.getElementById('t').textContent=b.total+(b.total==1?' jugador':' jugadores');
+document.getElementById('l').innerHTML=b.top.map(p=>'<div class="r"><span class="k">'+p.r+'</span><span class="n">'+esc(p.n)+'</span><span class="a">'+p.ok+' aciertos</span><span class="s">'+p.s+'</span></div>').join('')||'<div class="sub">Esperando jugadores...</div>'}catch(e){document.getElementById('t').textContent='Sin conexión con el servidor'}}
+f();setInterval(f,3000);
+</script></body></html>
