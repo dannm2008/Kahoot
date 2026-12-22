@@ -643,7 +643,7 @@ document.head.appendChild(responsiveKahootStyles);
 /* ===== Panel de administración seguro: inicio de sesión Supabase + RPC ===== */
 let kahootAdminToken = null;
 try { kahootAdminToken = sessionStorage.getItem('kahootAdminAccessToken'); } catch(e) {}
-async function adminStart(){   const msg=$('#adminMsg');if(!kahootAdminToken){adminPanel('Inicia sesión primero.');return;}   if(msg)msg.textContent='Enviando inicio a todos...';   try{await kahootRpc('kahoot_start_game',{},kahootAdminToken);if(msg)msg.textContent='¡Partida iniciada para todos!';}   catch(e){if(msg)msg.textContent=e.message||'No se pudo iniciar la partida.';} } function adminPanel(message='') {
+function adminPanel(message='') {
   $('#brand').style.display=''; $('#app').className=''; $('#pz').style.display='none';
   if (kahootAdminToken) {
     $('#app').innerHTML = `<h1>Panel de administración</h1><div class="card"><div class="q">Sala de espera</div><div class="lbl" id="kahootPlayerCount">Cargando jugadores...</div><div id="kahootPlayers" style="max-height:42vh;overflow:auto;margin:12px 0"></div><button class="btn" style="width:100%" onclick="adminStart()">▶ START — Iniciar para todos</button><button class="btn" style="width:100%;margin-top:14px;background:linear-gradient(#ff8b8b,#e21b3c);color:white" onclick="adminClear()">■ FINALIZAR Y LIMPIAR PARA TODOS</button><div id="adminMsg" class="lbl" style="margin-top:14px">${esc(message)}</div><button class="tg" style="margin-top:12px" onclick="adminLogout()">Cerrar sesión</button><button class="tg" style="margin:12px" onclick="lobby()">Volver al inicio</button></div>`; kahootRefreshAdmin();if(kahootAdminPollTimer)clearInterval(kahootAdminPollTimer);kahootAdminPollTimer=setInterval(kahootRefreshAdmin,2000);
