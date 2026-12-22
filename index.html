@@ -643,10 +643,10 @@ document.head.appendChild(responsiveKahootStyles);
 /* ===== Panel de administración seguro: inicio de sesión Supabase + RPC ===== */
 let kahootAdminToken = null;
 try { kahootAdminToken = sessionStorage.getItem('kahootAdminAccessToken'); } catch(e) {}
-function adminPanel(message='') {
+async function adminStart(){   const msg=$('#adminMsg');if(!kahootAdminToken){adminPanel('Inicia sesión primero.');return;}   if(msg)msg.textContent='Enviando inicio a todos...';   try{await kahootRpc('kahoot_start_game',{},kahootAdminToken);if(msg)msg.textContent='¡Partida iniciada para todos!';}   catch(e){if(msg)msg.textContent=e.message||'No se pudo iniciar la partida.';} } function adminPanel(message='') {
   $('#brand').style.display=''; $('#app').className=''; $('#pz').style.display='none';
   if (kahootAdminToken) {
-    $('#app').innerHTML = `<h1>Panel de administración</h1><div class="card"><div class="q">Sesión de administración iniciada</div><p class="lbl">Desde aquí puedes finalizar y limpiar los registros de la partida.</p><button class="btn" onclick="adminClear()">Finalizar y limpiar partida</button><div id="adminMsg" class="lbl" style="margin-top:14px">${esc(message)}</div><button class="tg" style="margin-top:12px" onclick="adminLogout()">Cerrar sesión</button><button class="tg" style="margin:12px" onclick="lobby()">Volver</button></div>`;
+    $('#app').innerHTML = `<h1>Panel de administración</h1><div class="card"><div class="q">Sala de espera</div><div class="lbl" id="kahootPlayerCount">Cargando jugadores...</div><div id="kahootPlayers" style="max-height:42vh;overflow:auto;margin:12px 0"></div><button class="btn" style="width:100%" onclick="adminStart()">▶ START — Iniciar para todos</button><button class="btn" style="width:100%;margin-top:14px;background:linear-gradient(#ff8b8b,#e21b3c);color:white" onclick="adminClear()">■ FINALIZAR Y LIMPIAR PARA TODOS</button><div id="adminMsg" class="lbl" style="margin-top:14px">${esc(message)}</div><button class="tg" style="margin-top:12px" onclick="adminLogout()">Cerrar sesión</button><button class="tg" style="margin:12px" onclick="lobby()">Volver al inicio</button></div>`; kahootRefreshAdmin();if(kahootAdminPollTimer)clearInterval(kahootAdminPollTimer);kahootAdminPollTimer=setInterval(kahootRefreshAdmin,2000);
   } else {
     $('#app').innerHTML = `<h1>Administración</h1><div class="card"><div class="q">Inicia sesión con tu cuenta administradora</div><label class="lbl" for="adminEmail">Correo electrónico</label><input id="adminEmail" type="email" autocomplete="username" placeholder="Tu correo de Supabase"><label class="lbl" for="adminPassword" style="display:block;margin-top:12px">Contraseña</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Contraseña de Supabase"><button class="btn" style="margin-top:16px" onclick="adminLogin()">Iniciar sesión</button><div id="adminMsg" class="lbl" style="margin-top:14px">${esc(message)}</div><button class="tg" style="margin-top:12px" onclick="lobby()">Volver</button></div>`;
   }
@@ -750,7 +750,7 @@ function kahootGoLobby(message=''){
 function kahootWaitingScreen(){
   kahootWaiting=true;kahootStartAuthorized=false;
   $('#brand').style.display='';$('#app').className='';$('#pz').style.display='none';
-  $('#app').innerHTML=`<h1>¡Ya estás en la sala!</h1><div class="card" style="text-align:center"><div style="font-size:3rem">🎄</div>${av(kahootAvatar())}<div class="q">${esc(sel.nm)} </div><div class="lbl">Estás dentro. Espera a que la administradora pulse START.</div><div class="q" style="margin-top:20px">⏳ Esperando el inicio...</div></div>`;
+  $('#app').innerHTML=`<h1>¡Ya estás en la sala!</h1><div class="card" style="text-align:center"><div style="font-size:3rem">🎄</div>${av(kahootAvatar())}<div class="q">${esc(sel.nm)} </div><div class="lbl">Estás dentro. Espera a que la administradora pulse START.</div><div class="q" style="margin-top:20px">⏳ Esperando el inicio...</div><div class="lbl" id="roomStatus" role="status" aria-live="polite"></div></div>`;
 }
 async function joinKahootRoom(){
   const name=(sel.nm||'').trim();if(!name){const x=$('#nm');if(x){x.focus();x.placeholder='Escribe tu nombre';}return;}
@@ -766,7 +766,7 @@ async function joinKahootRoom(){
     try{localStorage.setItem('kahootPlayerId',id);localStorage.setItem('kahootPlayerSession',result.session_id);localStorage.setItem(GAME_RESET_SEEN_KEY,String(state.reset_at));}catch(e){}
     kahootWaitingScreen();
     if(kahootHeartbeatTimer)clearInterval(kahootHeartbeatTimer);
-    kahootHeartbeatTimer=setInterval(()=>kahootRpc('kahoot_player_heartbeat',{p_player_id:id}).catch(()=>{}),5000);
+    kahootHeartbeatTimer=setInterval(()=>kahootRpc('kahoot_player_heartbeat',{p_player_id:id,p_session_id:kahootPlayerSession}).catch(e=>{const s=$('#roomStatus');if(s)s.textContent='Error con Supabase: '+(e.message||'sin conexión');console.warn('Error al actualizar la conexión del jugador:',e)}),5000);
     beginPlayerStatePolling();
   }catch(e){alert(e.message||'No se pudo entrar a la sala.');}
 }
@@ -799,9 +799,9 @@ function beginPlayerStatePolling(){
   },350);
 }
 async function kahootLoadPlayers(){
-  const r=await fetch(KAHOOT_API+'/rest/v1/kahoot_players?select=player_id,player_name,avatar,last_seen,joined_at&order=joined_at.asc',{headers:kahootHeaders(kahootAdminToken),cache:'no-store'});
-  const rows=await r.json().catch(()=>[]);if(!r.ok)throw new Error(rows?.message||'No se pudo cargar la lista de jugadores');
-  return rows.filter(x=>Date.now()-new Date(x.last_seen).getTime()<30000);
+  const rows=await kahootRpc('kahoot_admin_players',{},kahootAdminToken);if(!Array.isArray(rows))throw new Error('Respuesta inválida al cargar la sala');
+  
+  return rows;
 }
 async function kahootRefreshAdmin(){
   const host=$('#kahootPlayers');if(!host)return;
@@ -831,7 +831,7 @@ async function adminClear(){
     const deleted=await kahootRpc('kahoot_clear_game',{},kahootAdminToken);
     kahootClearLocal();kahootObservedReset=null;kahootStartedForSession=null;
     if(kahootAdminPollTimer){clearInterval(kahootAdminPollTimer);kahootAdminPollTimer=null;}
-    adminPanel('Partida finalizada. Se eliminaron '+(Number(deleted)||0)+' registros. Todos volverán al inicio.');
+    kahootGoLobby('Partida finalizada. Se eliminaron '+(Number(deleted)||0)+' registros. La sala quedó reiniciada.');
     setTimeout(()=>{if($('#adminMsg'))$('#adminMsg').textContent='Sala nueva lista. Los jugadores ya pueden volver a entrar.';},500);
   }catch(e){if(msg)msg.textContent=e.message||'No se pudo finalizar. Revisa el SQL de Supabase.';}
 }
