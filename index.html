@@ -224,7 +224,7 @@ function next(){clearInterval(timer);cancelAnimationFrame(raf);if(g.i>=Q.length)
  if(['catch','find','order'].includes(q.t))body='<div id="play"></div>';
  $('#app').innerHTML=`<div class="card">${head()}<div class="q">${q.q}</div>${body}<div id="fbk"></div></div>${dn()}`;
  ({mc:()=>tmr(15),tf:()=>tmr(10),tap:tapG,catch:catchG,find:findG,order:orderG})[q.t]()}
-function tmr(s,fn){g.t0=Date.now();g.dur=s*1000;timer=setInterval(()=>{const r=Math.max(0,1-(Date.now()-g.t0)/g.dur);const b=$('#tb');if(b)b.style.width=r*100+'%';if(r<=0){clearInterval(timer);if(fn)fn();else finish(false,0,'Se acab\u00f3 el tiempo')}},100)}
+function challengeDuration(q){return ({mc:15000,tf:10000,tap:6000,catch:15000,find:10000,order:20000,whack:14000,puzzle:40000,memory:45000})[q.t]||15000} function scheduledQuestion(startAt,now=Date.now()){let elapsed=now-startAt,i=0;while(i<Q.length&&elapsed>=challengeDuration(Q[i])){elapsed-=challengeDuration(Q[i]);i++}return i} function tmr(s,fn){g.t0=g.roundStartAt||Date.now();g.dur=s*1000;timer=setInterval(()=>{const r=Math.max(0,1-(Date.now()-g.t0)/g.dur);const b=$('#tb');if(b)b.style.width=r*100+'%';if(r<=0){clearInterval(timer);if(fn)fn();else finish(false,0,'Se acab\u00f3 el tiempo')}},100)}
 const left=()=>Math.max(0,1-(Date.now()-g.t0)/g.dur);
 function finish(ok,pts,msg){if(g.ans)return;g.ans=true;clearInterval(timer);cancelAnimationFrame(raf);const m=$('.hd');
  if(ok){g.streak++;g.right++;g.pend++;pts=Math.round(pts+g.streak*50);g.score+=pts;sfx('ok');conf();m&&m.classList.add('dance')}else{g.streak=0;sfx('no');m&&m.classList.add('shake')}
@@ -387,7 +387,7 @@ function finish(ok,pts,msg){if(g.ans)return;g.ans=true;clearInterval(timer);clea
  if(ok){g.streak++;g.right++;g.pend++;pts=Math.round((fast?100+900*left():pts)*w)+Math.min(g.streak,10)*50;g.score+=pts;sfx('ok');conf();m&&m.classList.add('dance')}else{g.streak=0;pts=0;sfx('no');m&&m.classList.add('shake')}
  botRound(w);pzUpdate();g.last={ok,pts,msg,w};{const dl=fast&&['mc','tf'].includes(g.cur.t)?1100:500;Promise.all([new Promise(r=>setTimeout(r,dl)),syncScore()]).then(showRes)}}
 function showRes(){if($('#res')||!g.last)return;const{ok,pts,msg,w}=g.last,d=document.createElement('div');d.id='res';
- d.innerHTML=`<div class="rb card noanim"><div class="fb">${ok?'¡Correcto! +'+pts+' puntos'+(w!=1?' (x'+w+')':'')+(g.streak>2?' · ¡Racha de '+g.streak+'!':''):'¡Ups! '+(msg||'')+' Sin puntos.'}</div>${board()}<div style="text-align:center;margin-top:8px"><button class="btn" onclick="nx()">${g.i>=Q.length-1?'Ver podio':'Siguiente'}</button></div></div>`;document.body.appendChild(d)}
+ d.innerHTML=`<div class="rb card noanim"><div class="fb">${ok?'¡Correcto! +'+pts+' puntos'+(w!=1?' (x'+w+')':'')+(g.streak>2?' · ¡Racha de '+g.streak+'!':''):'¡Ups! '+(msg||'')+' Sin puntos.'}</div>${board()}<div class="lbl" style="margin-top:8px">El siguiente reto comenzará automáticamente para todos al terminar el tiempo.</div></div>`;document.body.appendChild(d)}
 function nx(){const r=$('#res');if(r)r.remove();g.last=null;g.i++;next()}
 function pk(k,v){sel[k]=v;sfx('pop');LS.set();const y=scrollY;menu();const c=$('.card');c&&c.classList.add('noanim');scrollTo(0,y)}
 
@@ -405,14 +405,14 @@ function memG(){const P=$('#play');P.style.height='auto';P.style.background='non
 function flip(i){const m=g.mem,c=$('#c'+i);if(g.ans||!m||m.lock||!c||c.classList.contains('up'))return;c.classList.add('up');sfx('pop');m.open.push(i);if(m.open.length<2)return;m.lock=true;const[a,b]=m.open;
  if(m.ids[a]==m.ids[b]){m.found++;[a,b].forEach(k=>$('#c'+k).classList.add('ok'));m.open=[];m.lock=false;if(m.found==6)finish(true,0)}
  else setTimeout(()=>{if(g.ans)return;[a,b].forEach(k=>$('#c'+k).classList.remove('up'));m.open=[];m.lock=false},750)}
-function next(){clearInterval(timer);clearInterval(g.wi);clearTimeout(g.mt);cancelAnimationFrame(raf);if(g.i>=Q.length)return end();const q=Q[g.i];g.ans=false;g.cur=q;let body='';const w=q.w||1;
+function next(){clearInterval(timer);clearInterval(g.wi);clearTimeout(g.mt);clearTimeout(g.nextTimer);cancelAnimationFrame(raf);if(g.i>=Q.length)return end();const q=Q[g.i],index=g.i,dur=challengeDuration(q);g.roundStartAt=(g.startAt||Date.now())+Q.slice(0,index).reduce((sum,item)=>sum+challengeDuration(item),0);g.ans=false;g.cur=q;let body='';const w=q.w||1;
  const img=q.img?`<div class="qi">${q.img()}</div>`:'',wb=w!=1?`<div class="wb ${w>1?'up':'dn'}">${w>1?'¡Vale x'+w+' puntos!':'Pregunta fácil: x'+w}</div>`:'';
  if(q.t=='mc')body=`<div class="grid">${q.o.map((o,i)=>`<button class="opt c${i}" onclick="mc(${i})"><svg viewBox="0 0 40 40">${SH[i]}</svg>${o}</button>`).join('')}</div>`;
  if(q.t=='tf')body=`<div class="grid"><button class="opt c3" onclick="tf(true)">${ic('ok','ic')}Verdadero</button><button class="opt c0" onclick="tf(false)">${ic('no','ic')}Falso</button></div>`;
  if(q.t=='tap'){g.n=0;body=`<button class="bigb" onclick="tap()">${ic(q.ic||'gift')}</button><div class="q" id="cnt">0 toques</div>`}
  if(['catch','find','order','whack','puzzle','memory'].includes(q.t))body='<div id="play"></div>';
  $('#app').innerHTML=`<div class="card">${head()}${wb}<div class="q">${q.q}</div>${img}${body}</div>${dn()}`;
- ({mc:()=>tmr(15),tf:()=>tmr(10),tap:tapG,catch:catchG,find:findG,order:orderG,whack:whackG,puzzle:puzG,memory:memG})[q.t]();scrollTo(0,0)}
+ ({mc:()=>tmr(15),tf:()=>tmr(10),tap:tapG,catch:catchG,find:findG,order:orderG,whack:whackG,puzzle:puzG,memory:memG})[q.t]();g.nextTimer=setTimeout(()=>{if(g.i!==index)return;if(!g.ans)finish(false,0,'¡Se acabó el tiempo! No sumas puntos.');const r=$('#res');if(r)r.remove();g.last=null;g.i=Math.max(index+1,scheduledQuestion(g.startAt,Date.now()));next()},Math.max(0,g.roundStartAt+dur-Date.now()));scrollTo(0,0)}
 Q.splice(14,0,{t:'memory',q:'Memoria: encuentra las parejas iguales (45 segundos)'});
 Q.splice(6,0,{t:'puzzle',q:'¡Arma el rompecabezas! Toca dos piezas para cambiarlas de lugar. (40 segundos)'});
 Q.splice(1,0,{t:'mc',w:.5,q:'¿De qué color suele ser el traje de Santa Claus?',img:()=>av({c:9,h:0,g:0,x:0,f:0},'qa'),o:['Rojo','Azul','Verde','Morado'],a:0});
@@ -462,7 +462,7 @@ function rank(){
   if(b.total<5){const need=5-b.total;g.bots.slice(0,need).forEach(bt=>L.push({n:bt.n,o:bt.o,s:bt.s,st:bt.st,ok:bt.k||0}));L.sort((a,c)=>c.s-a.s||c.ok-a.ok);L.forEach((x,i)=>x.r=i+1);L.total=b.total+need}
   return L}
  const L=[{n:sel.nm||'Jugador',o:sel,s:g.score,st:g.streak,me:1,ok:g.right},...g.bots.map(b=>({n:b.n,o:b.o,s:b.s,st:b.st,ok:b.k||0}))].sort((a,b)=>b.s-a.s);L.forEach((x,i)=>x.r=i+1);L.total=L.length;return L}
-function startLocalGame(){startMusic();sfx('bell');g={i:0,score:0,streak:0,right:0,pieces:0,pend:0,ans:true,pid:newPid(),board:null,bots:BOTS.map(b=>({n:b.n,p:b.p,sp:b.sp,s:0,st:0,o:{c:b.c,h:0,g:0,x:b.x||0,f:0}}))};$('#pz').style.display='flex';pzUpdate();syncScore();next()}
+function startLocalGame(){const startAt=Number(kahootGameStartedAt)||Date.now(),i=scheduledQuestion(startAt);startMusic();sfx('bell');g={i,startAt,score:0,streak:0,right:0,pieces:0,pend:0,ans:true,pid:newPid(),board:null,bots:BOTS.map(b=>({n:b.n,p:b.p,sp:b.sp,s:0,st:0,o:{c:b.c,h:0,g:0,x:b.x||0,f:0}}))};$('#pz').style.display='flex';pzUpdate();syncScore();next()}
 function end(){(g.pt||[]).forEach(clearTimeout);$('#pz').style.display='none';$('#app').innerHTML='<h1>Podio final</h1><div class="card"><div class="q">Calculando resultados...</div></div>';scrollTo(0,0);syncScore(1).then(endDraw)}
 function myBox(me){const r=me.r,n=(g.fin&&g.fin.total)||g.bots.length+1,m=r==1?'¡Ganaste! Eres el número 1':r<=3?'¡Subiste al podio!':r<=5?'¡Quedaste entre los finalistas!':'¡Gracias por jugar, '+esc(me.n)+'!';
  return `<div class="mine">${medal(Math.min(r,6))}<div><div class="mn">Tu puesto: ${r} de ${n}</div><div class="mm">${m}</div></div></div>`}
@@ -712,7 +712,7 @@ let kahootStartAuthorized = false;
 let kahootPlayerId = null;
 let kahootPlayerSession = null;
 let kahootObservedReset = null;
-let kahootStartedForSession = null;
+let kahootStartedForSession = null; let kahootGameStartedAt = null;
 let kahootStartTimer = null;
 let kahootPlayerPollTimer = null;
 let kahootAdminPollTimer = null;
@@ -735,7 +735,7 @@ function kahootAvatar(){return {c:sel.c||0,h:sel.h||0,g:sel.g||0,x:sel.x||0,f:se
 function kahootClearLocal(){
   try{localStorage.removeItem('renNav');localStorage.removeItem('kahootPlayerId');localStorage.removeItem('kahootPlayerSession');}catch(e){}
   try{sessionStorage.removeItem('kahootPlayerId');sessionStorage.removeItem('kahootPlayerSession');}catch(e){}
-  kahootPlayerId=null;kahootPlayerSession=null;kahootWaiting=false;kahootStartAuthorized=false;
+  kahootPlayerId=null;kahootPlayerSession=null;kahootWaiting=false;kahootStartAuthorized=false;kahootGameStartedAt=null;if(typeof g==='object'&&g&&g.nextTimer){clearTimeout(g.nextTimer);g.nextTimer=null;}
   if(kahootPlayerPollTimer){clearInterval(kahootPlayerPollTimer);kahootPlayerPollTimer=null;}
   if(kahootStartTimer){clearTimeout(kahootStartTimer);kahootStartTimer=null;}
   if(kahootHeartbeatTimer){clearInterval(kahootHeartbeatTimer);kahootHeartbeatTimer=null;}
@@ -788,7 +788,7 @@ function beginPlayerStatePolling(){
         return;
       }
       if(st.status==='running'&&st.started_at&&kahootStartedForSession!==st.session_id){
-        const delay=Math.max(0,new Date(st.started_at).getTime()-Date.now());
+        kahootGameStartedAt=new Date(st.started_at).getTime();const delay=Math.max(0,kahootGameStartedAt-Date.now());
         if(kahootStartTimer)clearTimeout(kahootStartTimer);
         kahootStartTimer=setTimeout(()=>{
           if(!kahootPlayerId||kahootPlayerSession!==st.session_id||kahootStartedForSession===st.session_id)return;
